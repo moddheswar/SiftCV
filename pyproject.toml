@@ -1,0 +1,20 @@
+[project]
+name = "siftcv"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "moddheswar", email = "smoddheswar@mgail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.29.0",
+    "pypdf>=7.2.0",
+]
+
+[project.scripts]
+siftcv = "siftcv:main"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
