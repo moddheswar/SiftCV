@@ -1,16 +1,18 @@
 from src.db import get_all_items, init_db
-from src.fetcher import fetch_github
+from src.fetcher import ingest_resume_pdf, save_manual_resume
 
 if __name__ == "__main__":
     init_db()
-    count = fetch_github("moddheswar")
-    print(f"Synced {count} GitHub repositories.\n")
+
+    # Test with a PDF path (or switch to save_manual_resume if you don't have one handy)
+    try:
+        meta = ingest_resume_pdf("my_resume.pdf")
+        print("Parsed PDF metadata:", meta)
+    except FileNotFoundError:
+        save_manual_resume("Education: B.E. ECE, St. Joseph's College of Engineering (2028)...")
+        print("Saved manual resume fallback.")
 
     for item in get_all_items():
-        if item["source"] == "github":
-            print(f"=== {item['title']} ===")
-            print("Description:", item["metadata"]["description"])
-            print("Has README :", item["metadata"]["has_readme"])
-            print("Languages  :", item["metadata"]["languages"])
-            print("Root Files :", item["metadata"]["root_files"])
-            print("Content Preview:\n", item["raw_content"][:300], "\n")
+        if item["source"] == "resume":
+            print("\n--- Extracted Resume Text (First 400 chars) ---")
+            print(item["raw_content"][:400])
