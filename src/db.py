@@ -165,3 +165,37 @@ def _hydrate_rows(rows: list[sqlite3.Row]) -> list[dict]:
         item["metadata"] = json.loads(item.pop("metadata_json"))
         results.append(item)
     return results
+def save_clarification_answer(title: str, question: str, answer: str) -> bool:
+    """
+    Appends a verified user clarification directly onto the matching profile item's
+    ai_summary and clears needs_clarification so future JDs benefit automatically.
+    """
+    cleaned_answer = answer.strip()
+    if not cleaned_answer:
+        return False
+
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT id, ai_summary, raw_content FROM profile_items WHERE title = ? LIMIT 1;",
+            (title,),
+        ).fetchone()
+        if not row:
+            return False
+
+        base_text = (row["ai_summary"] or row["raw_content"] or "").strip()
+        updated_summary = (
+            f"{base_text}\n"
+            f"Verified User Clarification — Q: {question.strip()} | A: {cleaned_answer}"
+        ).strip()
+
+        conn.execute(
+            """
+            UPDATE profile_items
+            SET ai_summary = ?,
+                needs_clarification = 0,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?;
+            """,
+            (updated_summary, row["id"]),
+        )
+    return True

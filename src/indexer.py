@@ -1,51 +1,18 @@
-import os
 from datetime import date
-from dotenv import load_dotenv
-from google import genai
-from google.genai import types
-from pydantic import BaseModel, Field
 from src.db import (
     get_dirty_items,
     get_today_sync_count,
     log_profile_sync,
     mark_item_indexed,
 )
-
-load_dotenv()
-
-
-class ItemDossierOutput(BaseModel):
-    ai_summary: str = Field(
-        description=(
-            "Dense, detailed 120-250 word engineering fact sheet preserving ALL concrete technical details "
-            "(problem solved, architecture, exact languages/frameworks/DBs, algorithms, edge cases handled, "
-            "and verified metrics) while removing README installation fluff. Never invent unstated facts."
-        )
-    )
-    needs_clarification: bool = Field(
-        description=(
-            "True ONLY if this looks like a real engineering project or competition whose problem statement, "
-            "core technical implementation, or measurable outcome is missing/unclear from the raw data."
-        )
-    )
-
-
-def _get_genai_client(api_key: str | None = None) -> genai.Client:
-    key = api_key or os.getenv("GEMINI_API_KEY")
-    if not key:
-        pool = os.getenv("GEMINI_API_KEYS", "")
-        keys = [k.strip() for k in pool.split(",") if k.strip()]
-        if keys:
-            key = keys[0]
-    if not key:
-        raise RuntimeError("Missing GEMINI_API_KEY in environment or .env file.")
-    return genai.Client(api_key=key)
+from src.llm_provider import FAST_MODEL, generate_structured
+from src.prompts import ItemDossierOutput, build_dossier_prompt
 
 
 def sync_dirty_profile_items(
     max_daily_syncs: int = 2,
     api_key: str | None = None,
-    model: str = "gemini-3.5-flash-lite",
+    model: str = FAST_MODEL,
 ) -> dict:
     """
     Distills only unindexed (is_indexed == 0) rows into dense engineering dossiers.
@@ -70,35 +37,23 @@ def sync_dirty_profile_items(
             "message": f"Daily update limit ({max_daily_syncs}/day) reached. Existing profile data remains usable.",
         }
 
-    client = _get_genai_client(api_key=api_key)
     processed_count = 0
     flagged_for_questions: list[str] = []
 
     for item in dirty_items:
-        prompt = (
-            f"Source Type: {item['source']}\n"
-            f"Title: {item['title']}\n"
-            f"Raw Data:\n{item['raw_content'] or 'No content provided'}\n\n"
-            "Task: Extract a dense, comprehensive technical dossier for this student profile item. "
-            "Keep EVERY concrete technical detail—architecture, libraries, protocols, data structures, "
-            "algorithms, concurrency/caching mechanisms, and exact numbers/ratings—so a downstream resume "
-            "tailor has rich material to choose from. Strip out setup/installation boilerplate and badges. "
-            "Use ONLY facts grounded in Raw Data. "
-            "Set needs_clarification=true if this is a substantial project with sparse/missing description "
-            "or missing outcomes so we can ask the student before writing their resume."
+        prompt = build_dossier_prompt(
+            source=item["source"],
+            title=item["title"],
+            raw_content=item["raw_content"] or "",
         )
-
-        response = client.models.generate_content(
+        parsed = generate_structured(
+            prompt=prompt,
+            schema=ItemDossierOutput,
             model=model,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                response_schema=ItemDossierOutput,
-                temperature=0.1,
-            ),
+            temperature=0.1,
+            api_key=api_key,
         )
 
-        parsed: ItemDossierOutput = response.parsed
         mark_item_indexed(
             item_id=item["id"],
             ai_summary=parsed.ai_summary.strip(),

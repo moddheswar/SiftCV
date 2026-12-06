@@ -1,5 +1,30 @@
+# Python & uv virtual environments
 .venv/
 __pycache__/
-*.db
-*.sqlite3
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Secrets & Environment Variables
 .env
+.env.*
+!.env.example
+
+# Local SQLite Databases (Personal profile data & sync logs)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Generated Resumes & Temporary Artifacts
+output/
+*.pdf
+tmp/
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
