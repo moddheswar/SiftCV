@@ -1,7 +1,7 @@
-from src.db import init_db
-from src.indexer import sync_dirty_profile_items
-from src.renderer import render_one_page_resume
-from src.tailor import (
+from src.core.db import init_db
+from src.indexing.indexer import sync_dirty_profile_items
+from src.rendering.renderer import render_one_page_resume
+from src.tailoring.tailor import (
     analyze_jd_and_check_gaps,
     apply_user_answers,
     generate_tailored_resume,

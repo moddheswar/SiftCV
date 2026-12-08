@@ -1,4 +1,4 @@
-from src.db import upsert_item
+from src.core.db import upsert_item
 
 
 def save_hackathon(

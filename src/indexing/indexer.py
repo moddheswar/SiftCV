@@ -1,12 +1,12 @@
 from datetime import date
-from src.db import (
+from src.core.db import (
     get_dirty_items,
     get_today_sync_count,
     log_profile_sync,
     mark_item_indexed,
 )
-from src.llm_provider import FAST_MODEL, generate_structured
-from src.prompts import ItemDossierOutput, build_dossier_prompt
+from src.core.llm_provider import FAST_MODEL, generate_structured
+from src.indexing.schemas import ItemDossierOutput, build_dossier_prompt
 
 
 def sync_dirty_profile_items(

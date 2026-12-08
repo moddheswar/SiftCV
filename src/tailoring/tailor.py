@@ -1,6 +1,6 @@
-from src.db import build_master_dossier, save_clarification_answer
-from src.llm_provider import FAST_MODEL, REASONING_MODEL, generate_structured
-from src.prompts import (
+from src.core.db import build_master_dossier, save_clarification_answer
+from src.core.llm_provider import FAST_MODEL, REASONING_MODEL, generate_structured
+from src.tailoring.schemas import (
     ClarificationPlan,
     TailoredResume,
     build_clarification_prompt,

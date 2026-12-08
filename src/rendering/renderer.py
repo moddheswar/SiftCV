@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 import typst
 from pypdf import PdfReader
-from src.prompts import TailoredResume
+from src.tailoring.schemas import TailoredResume
 
 TEMPLATE_PATH = Path("templates/resume.typ")
 OUTPUT_DIR = Path("output")

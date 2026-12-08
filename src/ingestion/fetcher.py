@@ -1,6 +1,6 @@
 import base64
 import httpx
-from src.db import upsert_item
+from src.core.db import upsert_item
 from pathlib import Path
 from pypdf import PdfReader
 
