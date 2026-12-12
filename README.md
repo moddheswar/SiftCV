@@ -9,7 +9,7 @@ SiftCV builds grounded, one-page resumes for a specific job description from a u
 3. **JD analysis and clarification** — Compares the user's dossier with the supplied job description and asks for missing facts when needed.
 4. **Resume tailoring and rendering** — Generates a grounded `TailoredResume` and writes the PDF under `output/user_<id>/`.
 
-Data is scoped by `user_id`. Resume contact details and links come from that user's database record; profile facts come from that user's indexed items.
+Data is scoped by `user_id`. The SQLite database is `siftcv.db` in the current working directory. Resume contact details and links come from that user's database record; profile facts come from that user's indexed items. Generated PDFs are stored under `output/user_<id>/`.
 
 ## Project Layout
 
@@ -30,23 +30,23 @@ uv sync
 'GEMINI_API_KEY="your_api_key_here"' | Set-Content .env
 ```
 
-Keep the key private; `.env` is ignored by Git.
+For quota rotation, you may instead set `GEMINI_API_KEYS` to a comma-separated list of keys. GitHub ingestion can also use `GITHUB_TOKEN`. Keep credentials private; `.env` is ignored by Git.
 
 ## Run
 
-Start interactive profile intake. SiftCV asks for the username, contact fields and links, optional source files, then the job description:
+Start interactive profile intake. SiftCV asks for the username, required full name for a new user, contact fields and links, optional source files, then the job description:
 
 ```powershell
 uv run main.py
 ```
 
-Or provide the information through CLI options:
+Provide profile and job details through CLI options. Add `--non-interactive` to suppress prompts, including prompts for optional contact fields and clarification answers:
 
 ```powershell
-uv run main.py --username yourname --full-name "Your Name" --github githubname --resume-pdf "C:\path\to\resume.pdf" --jd-file "C:\path\to\job-description.txt"
+uv run main.py --username yourname --full-name "Your Name" --email you@example.com --phone "555-0100" --location "City, Country" --links https://example.com --github githubname --import-file "C:\path\to\resume.pdf" --jd-file "C:\path\to\job-description.txt" --non-interactive
 ```
 
-Supported resume imports: PDF, Markdown, and plain text. A PDF must contain selectable text. GitHub ingestion can use `GITHUB_TOKEN` from `.env` if needed.
+Supported resume imports: PDF, Markdown, and plain text. A PDF must contain selectable text. For an existing username, stored contact details are reused when optional values are omitted.
 
 Useful options:
 
@@ -56,7 +56,8 @@ Useful options:
 - `--reindex-only` — index already-ingested dirty items without fetching sources again.
 - `--form-retries 3` — limit attempts to complete required username/name/source fields.
 - `--ingestion-retries 3` — limit attempts for GitHub and resume ingestion.
-- `--non-interactive` — disable prompts; required fields and sources must be provided as options or already stored.
+- `--max-daily-syncs 3` — set the maximum number of profile items indexed per day for the user.
+- `--non-interactive` — disable prompts; required fields and sources must be provided as options or already stored. Unanswered clarification questions are skipped.
 
 Run offline checks:
 
