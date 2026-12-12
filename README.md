@@ -1,72 +1,83 @@
 # SiftCV
 
-**SiftCV** is an AI-powered resume optimizer that builds tailored, 1-page, ATS-friendly resumes for specific companies and job descriptions from a student's complete master profile.
+SiftCV builds grounded, one-page resumes for a specific job description from a user's ingested profile. It stores profiles per user in SQLite, uses Gemini structured outputs to normalize profile facts and tailor resumes, then renders and verifies the PDF with Typst and pypdf.
 
-Instead of relying on generic prompt wrappers or fragile browser auto-apply bots, SiftCV aggregates verified projects, coding stats, and achievements into a structured Master Profile, clarifies missing metrics interactively, and compiles a strict 1-page resume.
+## Pipeline
 
----
+1. **User profile and ingestion** — Collects contact details and profile links, then optionally imports a GitHub account and a resume PDF, Markdown, or text file.
+2. **Profile indexing** — Uses Gemini to normalize dirty profile items into structured factual dossiers stored for that user.
+3. **JD analysis and clarification** — Compares the user's dossier with the supplied job description and asks for missing facts when needed.
+4. **Resume tailoring and rendering** — Generates a grounded `TailoredResume` and writes the PDF under `output/user_<id>/`.
 
-## Project Architecture & Roadmap
+Data is scoped by `user_id`. Resume contact details and links come from that user's database record; profile facts come from that user's indexed items.
 
-- [x] **Module 1: 7-Stream Ingestion & SQLite Master Profile (`src/db.py`, `src/fetcher.py`, `src/manual_inputs.py`)**
-- [x] **Module 2: Dirty-Flag AI Dossier Summarizer & LLM Provider (`src/llm_provider.py`, `src/prompts.py`, `src/indexer.py`)**
-- [x] **Module 3: JD Deconstruction, Interactive Clarification & Resume JSON Tailor (`src/tailor.py`)**
-- [x] **Module 4: Constrained 1-Page Typst PDF Renderer (`templates/resume.typ`, `src/renderer.py`)**
-- [ ] **Phase 4.5 (Next): 90+ ATS Typst Template Upgrade & Prompt Fine-Tuning**
-- [ ] **Module 5: Split-Screen Web UI (FastAPI + React)**
+## Project Layout
 
----
+- `main.py` — Interactive and argument-based end-to-end CLI.
+- `src/core/db.py` — SQLite schema, migrations, user records, profile items, and sync logs.
+- `src/ingestion/` — GitHub, resume, PDF, and manual profile ingestion.
+- `src/indexing/` — Gemini structured-output normalization and per-user sync quotas.
+- `src/tailoring/` — JD analysis, clarification persistence, and resume generation.
+- `src/rendering/` and `templates/resume.typ` — Typst rendering and one-page overflow handling.
+- `tests/test_pipeline.py` — Offline tests for user intake, SQLite isolation, retries, and rendering.
 
-## Folder Structure
+## Setup
 
-```text
-SiftCV/
-├── src/
-│   ├── __init__.py
-│   ├── db.py              # SQLite storage, dirty flags, sync logs, clarification persistence, and Master Dossier builder
-│   ├── fetcher.py         # Automated fetchers (GitHub API, LeetCode GraphQL, Codeforces API, PDF parser)
-│   ├── manual_inputs.py   # Structured manual entries (Hackathons, Certifications, Skills, Summary)
-│   ├── llm_provider.py    # Centralized Gemini client, API key-pool rotation on 429, and structured output runner
-│   ├── prompts.py         # All Pydantic schemas and prompt builders (M2 + M3)
-│   ├── indexer.py         # Module 2 dirty-flag profile summarizer with daily sync quota enforcement
-│   ├── tailor.py          # Module 3 two-pass JD clarification check and Resume JSON synthesizer
-│   └── renderer.py        # Module 4 Typst PDF compiler with automatic 1-page overflow guard
-├── templates/
-│   └── resume.typ         # Single-column Typst resume template reading injected JSON
-├── output/                # Generated 1-page PDFs (gitignored)
-├── main.py                # End-to-end CLI pipeline runner
-├── pyproject.toml         # Project dependencies managed via uv
-├── .env                   # API keys (GEMINI_API_KEY / GEMINI_API_KEYS) — gitignored
-├── .gitignore             # Ignores .venv, *.db, output/, and .env
-└── README.md
-Pipeline Overview (Modules 1–4)
-Module 1 — 7-Stream Ingestion: Pulls repositories (github), competitive programming stats (cp), uploaded baseline resumes (resume), and structured manual entries (hackathon, cert, skills, summary) into siftcv.db.
+Requirements: Python 3.12+, `uv`, and a Google AI Studio API key.
 
-Module 2 — Dirty-Flag Dossier Summarizer: Processes only unindexed rows (is_indexed = 0) into dense 120–250 word engineering dossiers using gemini-3.5-flash-lite, capped at 1–2 syncs per day. Assembles the full Master Dossier in Python with zero token overhead.
+```powershell
+uv sync
+'GEMINI_API_KEY="your_api_key_here"' | Set-Content .env
+```
 
-Module 3 — Two-Pass JD Tailor (gemini-3.8-flash):
+Keep the key private; `.env` is ignored by Git.
 
-Pass 1 (ClarificationPlan): Extracts target role and JD signals, then asks up to 3 targeted questions if top-matching projects lack metrics—saving user answers permanently back into SQLite.
+## Run
 
-Pass 2 (TailoredResume): Synthesizes a strictly grounded, character-budgeted JSON resume aligned to the target JD.
+Start interactive profile intake. SiftCV asks for the username, contact fields and links, optional source files, then the job description:
 
-Module 4 — 1-Page Typst Renderer: Compiles TailoredResume JSON via typst and verifies page count via pypdf, automatically stepping through layout density presets and deterministic bullet trimming so every PDF fits cleanly on 1 page.
-
-Local Setup & Execution
-Prerequisites
-Python 3.11+
-
-uv package manager
-
-A Google AI Studio API key (GEMINI_API_KEY or comma-separated GEMINI_API_KEYS in .env)
-
-Installation & Running
-Bash
-# Install dependencies
-uv add httpx pypdf google-genai pydantic python-dotenv typst
-
-# Configure your Gemini API key
-echo 'GEMINI_API_KEY="your_api_key_here"' > .env
-
-# Run the end-to-end pipeline (Index -> Clarify -> Tailor -> Render 1-Page PDF)
+```powershell
 uv run main.py
+```
+
+Or provide the information through CLI options:
+
+```powershell
+uv run main.py --username yourname --full-name "Your Name" --github githubname --resume-pdf "C:\path\to\resume.pdf" --jd-file "C:\path\to\job-description.txt"
+```
+
+Supported resume imports: PDF, Markdown, and plain text. A PDF must contain selectable text. GitHub ingestion can use `GITHUB_TOKEN` from `.env` if needed.
+
+Useful options:
+
+- `--output tailored_resume.pdf` — choose the output filename.
+- `--refresh` — re-fetch saved GitHub/resume sources, then continue through tailoring.
+- `--refresh-only` — re-fetch and index saved sources without requiring a job description.
+- `--reindex-only` — index already-ingested dirty items without fetching sources again.
+- `--form-retries 3` — limit attempts to complete required username/name/source fields.
+- `--ingestion-retries 3` — limit attempts for GitHub and resume ingestion.
+- `--non-interactive` — disable prompts; required fields and sources must be provided as options or already stored.
+
+Run offline checks:
+
+```powershell
+uv run python -m compileall -q src main.py tests
+uv run python -m unittest discover -s tests -v
+```
+
+## Error Handling
+
+Errors are printed to the terminal. Handled CLI errors (`OSError`, `RuntimeError`, `ValueError`, SQLite errors, and Gemini API errors) are written to stderr with an `Error:` prefix and exit code 2. Ingestion also catches HTTP and PDF-read errors so it can report the failure and offer a retry. Run `uv run main.py --help` to see the short error summary.
+
+| Error or condition | Why it occurs | What SiftCV does |
+|---|---|---|
+| Missing `GEMINI_API_KEY` / `GEMINI_API_KEYS` | Gemini is required for dossier indexing and resume generation. | Stops before creating/updating a user profile and tells you to configure `.env`. |
+| Missing username or full name | A user record needs an identity. | Interactive mode prompts again up to `--form-retries`; otherwise shows the required-field error. |
+| Missing GitHub/resume source for a new profile | There are no facts to index or tailor. | Prompts again in interactive mode; non-interactive mode shows which source options are required. |
+| Resume path missing, unsupported extension, empty text, or unreadable/scanned PDF | The source cannot be parsed into profile text. | Prints the path/type/readability error; interactive mode offers retry and lets you enter a corrected path. |
+| GitHub request or local file/database operation fails | Network/HTTP errors, inaccessible files, PDF-read errors, or SQLite errors can interrupt ingestion. | Prints the exception type and message, offers retry, and stops after `--ingestion-retries`. |
+| Missing/unreadable/empty Job Description | Resume tailoring requires real JD text. | Stops with a clear message; provide `--jd`, `--jd-file`, or paste text interactively. |
+| Gemini API failure or daily indexing quota reached | Invalid API access, provider errors, or the user's configured daily sync cap. | Shows the provider/quota error; if dirty items remain after quota exhaustion, resume generation is blocked until indexing can finish. |
+| Empty user dossier | No profile items are available for the selected user. | Stops before tailoring; ingest a resume or GitHub profile first. |
+
+Interactive ingestion retries default to three attempts. You may decline a retry at the prompt; in non-interactive mode the same input is retried up to the configured limit.

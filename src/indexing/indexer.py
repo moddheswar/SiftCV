@@ -10,7 +10,8 @@ from src.indexing.schemas import ItemDossierOutput, build_dossier_prompt
 
 
 def sync_dirty_profile_items(
-    max_daily_syncs: int = 2,
+    user_id: int,
+    max_daily_syncs: int = 3,
     api_key: str | None = None,
     model: str = FAST_MODEL,
 ) -> dict:
@@ -18,7 +19,7 @@ def sync_dirty_profile_items(
     Distills only unindexed (is_indexed == 0) rows into dense engineering dossiers.
     Enforces the daily sync limit and spends 0 tokens when no dirty rows exist.
     """
-    dirty_items = get_dirty_items()
+    dirty_items = get_dirty_items(user_id)
     if not dirty_items:
         return {
             "status": "up_to_date",
@@ -27,7 +28,7 @@ def sync_dirty_profile_items(
         }
 
     today_str = date.today().isoformat()
-    used_today = get_today_sync_count(today_str)
+    used_today = get_today_sync_count(today_str, user_id)
     if used_today >= max_daily_syncs:
         return {
             "status": "quota_reached",
@@ -55,15 +56,17 @@ def sync_dirty_profile_items(
         )
 
         mark_item_indexed(
+            user_id=user_id,
             item_id=item["id"],
             ai_summary=parsed.ai_summary.strip(),
             needs_clarification=parsed.needs_clarification,
+            normalized_json=parsed.normalized_json.model_dump(mode="json"),
         )
         processed_count += 1
         if parsed.needs_clarification:
             flagged_for_questions.append(item["title"])
 
-    log_profile_sync(today_str, processed_count)
+    log_profile_sync(today_str, processed_count, user_id)
 
     return {
         "status": "synced",

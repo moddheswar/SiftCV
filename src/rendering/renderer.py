@@ -10,9 +10,9 @@ OUTPUT_DIR = Path("output")
 
 # Progressive layout presets from comfortable -> compact before trimming content
 LAYOUT_PRESETS = [
-    {"font_size": "9.8", "margin_x": "0.45", "margin_y": "0.42", "item_gap": "4.5"},
-    {"font_size": "9.3", "margin_x": "0.40", "margin_y": "0.36", "item_gap": "3.2"},
-    {"font_size": "8.9", "margin_x": "0.36", "margin_y": "0.32", "item_gap": "2.4"},
+    {"font_size": "9.8", "margin_x": "0.43", "margin_y": "0.39", "item_gap": "3.2"},
+    {"font_size": "9.3", "margin_x": "0.38", "margin_y": "0.33", "item_gap": "2.3"},
+    {"font_size": "8.9", "margin_x": "0.34", "margin_y": "0.29", "item_gap": "1.5"},
 ]
 
 
@@ -41,13 +41,35 @@ def _trim_lowest_priority_item(resume: TailoredResume) -> bool:
             proj.bullets.pop()
             return True
 
+    # Keep a role's two strongest bullets before trimming smaller sections.
+    for role in reversed(resume.experience):
+        if len(role.bullets) > 2:
+            role.bullets.pop()
+            return True
+
     # 2. Trim last achievement/CP bullet (keeping at least 2)
     if len(resume.achievements_and_cp) > 2:
         resume.achievements_and_cp.pop()
         return True
 
-    # 3. Drop the 4th project if 4 projects were included
-    if len(resume.projects) > 3:
+    if len(resume.hackathons) > 1:
+        resume.hackathons.pop()
+        return True
+
+    if resume.hackathons:
+        resume.hackathons.pop()
+        return True
+
+    if len(resume.certificates) > 1:
+        resume.certificates.pop()
+        return True
+
+    if resume.certificates:
+        resume.certificates.pop()
+        return True
+
+    # Retain at least two projects while making room for the rest of the resume.
+    if len(resume.projects) > 2:
         resume.projects.pop()
         return True
 
@@ -62,6 +84,7 @@ def _slugify_role(role: str) -> str:
 def render_one_page_resume(
     resume: TailoredResume,
     output_filename: str | None = None,
+    user_id: int | None = None,
 ) -> dict:
     """
     Compiles TailoredResume into a strict 1-page ATS-friendly PDF under output/.
@@ -77,9 +100,10 @@ def render_one_page_resume(
         for preset_idx, preset in enumerate(LAYOUT_PRESETS):
             pdf_bytes, page_count = _compile_and_count_pages(working_copy, preset)
             if page_count == 1:
-                OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+                out_dir = OUTPUT_DIR / f"user_{user_id}" if user_id is not None else OUTPUT_DIR
+                out_dir.mkdir(parents=True, exist_ok=True)
                 filename = output_filename or f"resume_{_slugify_role(working_copy.target_role)}.pdf"
-                out_path = OUTPUT_DIR / filename
+                out_path = out_dir / filename
                 out_path.write_bytes(pdf_bytes)
 
                 return {
@@ -93,9 +117,10 @@ def render_one_page_resume(
         # Still > 1 page even on tightest preset -> trim 1 low-priority item and retry
         if not _trim_lowest_priority_item(working_copy):
             # Fallback save if nothing left to trim
-            OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+            out_dir = OUTPUT_DIR / f"user_{user_id}" if user_id is not None else OUTPUT_DIR
+            out_dir.mkdir(parents=True, exist_ok=True)
             filename = output_filename or f"resume_{_slugify_role(working_copy.target_role)}.pdf"
-            out_path = OUTPUT_DIR / filename
+            out_path = out_dir / filename
             out_path.write_bytes(pdf_bytes)
             return {
                 "status": "overflow_warning",

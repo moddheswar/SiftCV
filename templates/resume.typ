@@ -1,8 +1,8 @@
 #let data = json(bytes(sys.inputs.data))
 #let font-size = float(sys.inputs.at("font_size", default: "9.8")) * 1pt
-#let margin-x = float(sys.inputs.at("margin_x", default: "0.45")) * 1in
-#let margin-y = float(sys.inputs.at("margin_y", default: "0.42")) * 1in
-#let item-gap = float(sys.inputs.at("item_gap", default: "4.5")) * 1pt
+#let margin-x = float(sys.inputs.at("margin_x", default: "0.43")) * 1in
+#let margin-y = float(sys.inputs.at("margin_y", default: "0.39")) * 1in
+#let item-gap = float(sys.inputs.at("item_gap", default: "3.2")) * 1pt
 
 #set page(
   paper: "us-letter",
@@ -17,15 +17,15 @@
 
 #set par(
   justify: false,
-  leading: 0.52em,
+  leading: 0.48em,
 )
 
 #let section-header(title) = {
-  v(item-gap + 2pt)
+  v(item-gap + 1pt)
   text(weight: "bold", size: font-size + 0.7pt, tracking: 0.4pt, upper(title))
   v(-7pt)
   line(length: 100%, stroke: 0.7pt + rgb("#1f2937"))
-  v(2pt)
+  v(0pt)
 }
 
 // =============================================================================
@@ -33,7 +33,7 @@
 // =============================================================================
 #align(center)[
   #text(size: font-size + 7pt, weight: "bold")[#data.header.full_name]
-  #v(-4pt)
+  #v(-5pt)
   #let contact-parts = ()
   #if data.header.location != "" { contact-parts.push(data.header.location) }
   #if data.header.phone != "" { contact-parts.push(data.header.phone) }
@@ -78,6 +78,31 @@
 ]
 
 // =============================================================================
+// EXPERIENCE
+// =============================================================================
+#if data.experience.len() > 0 [
+  #section-header("Experience")
+  #for (idx, role) in data.experience.enumerate() [
+    #grid(
+      columns: (1fr, auto),
+      align: (left, right),
+      [*#role.role* — #role.company],
+      [#emph[#role.date_range]],
+    )
+    #if role.url != "" [
+      #let clean-url = role.url.replace("https://", "").replace("http://", "").trim("/")
+      #let href = if role.url.starts-with("http") { role.url } else { "https://" + role.url }
+      #text(size: font-size - 0.5pt)[#link(href)[#clean-url]]
+    ]
+    #set list(indent: 8pt, body-indent: 5pt, spacing: 2pt)
+    #for bullet in role.bullets [
+      - #bullet
+    ]
+    #if idx < data.experience.len() - 1 { v(item-gap) }
+  ]
+]
+
+// =============================================================================
 // PROJECTS
 // =============================================================================
 #if data.projects.len() > 0 [
@@ -96,8 +121,8 @@
       ],
       [#emph[#proj.tech_stack.join(", ")]],
     )
-    #v(-3pt)
-    #set list(indent: 8pt, body-indent: 5pt, spacing: 2.5pt)
+    #v(-4pt)
+    #set list(indent: 8pt, body-indent: 5pt, spacing: 2pt)
     #for bullet in proj.bullets [
       - #bullet
     ]
@@ -106,11 +131,56 @@
 ]
 
 // =============================================================================
+// CERTIFICATES & HACKATHONS
+// =============================================================================
+#if data.certificates.len() > 0 [
+  #section-header("Certificates")
+  #for certificate in data.certificates [
+    #grid(
+      columns: (1fr, auto),
+      align: (left, right),
+      [*#certificate.title*],
+      [#emph[#certificate.date]],
+    )
+    #if certificate.url != "" [
+      #let clean-url = certificate.url.replace("https://", "").replace("http://", "").trim("/")
+      #let href = if certificate.url.starts-with("http") { certificate.url } else { "https://" + certificate.url }
+      #text(size: font-size - 0.5pt)[#link(href)[#clean-url]]
+    ]
+    #set list(indent: 8pt, body-indent: 5pt, spacing: 2pt)
+    #for bullet in certificate.bullets [
+      - #bullet
+    ]
+  ]
+]
+
+#if data.hackathons.len() > 0 [
+  #section-header("Hackathons")
+  #for hackathon in data.hackathons [
+    #grid(
+      columns: (1fr, auto),
+      align: (left, right),
+      [*#hackathon.title*],
+      [#emph[#hackathon.date]],
+    )
+    #if hackathon.url != "" [
+      #let clean-url = hackathon.url.replace("https://", "").replace("http://", "").trim("/")
+      #let href = if hackathon.url.starts-with("http") { hackathon.url } else { "https://" + hackathon.url }
+      #text(size: font-size - 0.5pt)[#link(href)[#clean-url]]
+    ]
+    #set list(indent: 8pt, body-indent: 5pt, spacing: 2pt)
+    #for bullet in hackathon.bullets [
+      - #bullet
+    ]
+  ]
+]
+
+// =============================================================================
 // ACHIEVEMENTS & COMPETITIVE PROGRAMMING
 // =============================================================================
 #if data.achievements_and_cp.len() > 0 [
   #section-header("Achievements & Competitive Programming")
-  #set list(indent: 8pt, body-indent: 5pt, spacing: 2.5pt)
+  #set list(indent: 8pt, body-indent: 5pt, spacing: 2pt)
   #for item in data.achievements_and_cp [
     - #item
   ]

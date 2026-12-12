@@ -2,6 +2,7 @@ from src.core.db import upsert_item
 
 
 def save_hackathon(
+    user_id: int,
     event_name: str,
     project_name: str,
     outcome: str,
@@ -24,6 +25,7 @@ def save_hackathon(
         "year": year,
     }
     upsert_item(
+        user_id=user_id,
         source="hackathon",
         title=f"{event_name} - {project_name}",
         raw_content=raw_content,
@@ -34,6 +36,7 @@ def save_hackathon(
 
 
 def save_certification(
+    user_id: int,
     cert_name: str,
     issuer: str,
     verify_url: str | None = None,
@@ -57,6 +60,7 @@ def save_certification(
         "skills_covered": skills,
     }
     upsert_item(
+        user_id=user_id,
         source="cert",
         title=cert_name,
         raw_content=raw_content,
@@ -67,6 +71,7 @@ def save_certification(
 
 
 def save_manual_skills(
+    user_id: int,
     languages: list[str],
     frameworks: list[str],
     databases_cloud: list[str],
@@ -91,6 +96,7 @@ def save_manual_skills(
         "tools": tools,
     }
     upsert_item(
+        user_id=user_id,
         source="skills",
         title="Curated Technical Skills",
         raw_content=raw_content,
@@ -101,6 +107,7 @@ def save_manual_skills(
 
 
 def save_personal_summary(
+    user_id: int,
     summary_text: str,
     target_roles: list[str],
     education_line: str = "",
@@ -114,6 +121,7 @@ def save_personal_summary(
         "contact_links": contact_links or {},
     }
     upsert_item(
+        user_id=user_id,
         source="summary",
         title="Personal Summary",
         raw_content=cleaned,

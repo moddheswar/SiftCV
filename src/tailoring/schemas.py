@@ -44,23 +44,63 @@ class SkillGroup(BaseModel):
     items: list[str]
 
 
+class ResumeExperience(BaseModel):
+    role: str
+    company: str
+    date_range: str
+    url: str = ""
+    bullets: list[str] = Field(
+        description="Evidence-based, complete action-and-impact bullets with relevant technical details."
+    )
+
+
 class ResumeProject(BaseModel):
     name: str
     tech_stack: list[str]
     url: str = ""
     bullets: list[str] = Field(
-        description="2-3 crisp, action-verb impact bullets (max ~135 chars each). Strictly grounded in dossier facts."
+        description=(
+            "2-3 complete action-and-impact bullets, up to about 180 characters each when the source "
+            "supports it. Include relevant methods, technologies, scope, and outcomes without adding facts."
+        )
     )
+
+
+class ResumeCertificate(BaseModel):
+    title: str
+    date: str = ""
+    url: str = ""
+    bullets: list[str] = Field(default_factory=list)
+
+
+class ResumeHackathon(BaseModel):
+    title: str
+    date: str = ""
+    url: str = ""
+    bullets: list[str] = Field(default_factory=list)
 
 
 class TailoredResume(BaseModel):
     target_role: str
     header: ResumeHeader
-    summary: str
+    summary: str = Field(
+        description=(
+            "A specific 2-3 sentence professional summary using verified experience, strengths, and "
+            "relevant technical focus; use available space without filler."
+        )
+    )
     education: ResumeEducation
     skills: list[SkillGroup]
+    experience: list[ResumeExperience] = Field(default_factory=list)
     projects: list[ResumeProject]
-    achievements_and_cp: list[str]
+    certificates: list[ResumeCertificate] = Field(default_factory=list)
+    hackathons: list[ResumeHackathon] = Field(default_factory=list)
+    achievements_and_cp: list[str] = Field(
+        description=(
+            "Three to four complete, evidence-backed achievement or competitive-programming statements; "
+            "include concrete scope or outcomes when present in the dossier."
+        )
+    )
 
 
 def build_clarification_prompt(master_dossier: str, job_description: str) -> str:
@@ -90,7 +130,9 @@ def build_tailor_resume_prompt(
         f"{notes_block}\n"
         "Strict Rules:\n"
         "1. ZERO HALLUCINATION: Use ONLY technologies, numbers, projects, and facts explicitly present in the dossier or user answers.\n"
-        "2. 1-PAGE BUDGET: Select the top 3-4 most relevant projects (2-3 bullets each) and 3-4 concise achievement bullets.\n"
+        "2. 1-PAGE BUDGET: Select the top 3-4 relevant projects (2-3 bullets each) and 3-4 achievement bullets. "
+        "Use the available space for complete, specific wording; target roughly 130-180 characters per bullet when supported by the source, "
+        "including the action, technical approach, and measurable outcome where available. Never pad or invent details.\n"
         "3. KEYWORD ALIGNMENT: Mirror exact JD terminology where truthful and reorder skills so JD-matched tools appear first.\n"
         "4. IMPACT FRAMING: Start every bullet with a strong past-tense engineering verb."
     )

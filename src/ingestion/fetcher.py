@@ -18,7 +18,7 @@ def _decode_github_file(client: httpx.Client, url: str, limit: int = 2500) -> st
     return base64.b64decode(encoded).decode("utf-8", errors="ignore").strip()[:limit]
 
 
-def fetch_github(username: str, token: str | None = None, max_repos: int = 15) -> int:
+def fetch_github(user_id: int, username: str, token: str | None = None, max_repos: int = 15) -> int:
     """Fetches GitHub repos with description, README, languages, root files, and manifest."""
     headers = {"Accept": "application/vnd.github+json"}
     if token:
@@ -78,11 +78,13 @@ def fetch_github(username: str, token: str | None = None, max_repos: int = 15) -
             ).strip()
 
             upsert_item(
+                user_id=user_id,
                 source="github",
                 title=name,
                 raw_content=raw_content,
                 metadata={
                     "url": repo["html_url"],
+                    "github_username": username,
                     "description": description,
                     "has_readme": bool(readme_text),
                     "readme_preview": readme_text[:200],
@@ -98,6 +100,7 @@ def fetch_github(username: str, token: str | None = None, max_repos: int = 15) -
 
     if detected_languages:
         upsert_item(
+            user_id=user_id,
             source="skills",
             title="GitHub Detected Languages",
             raw_content=", ".join(sorted(detected_languages)),
@@ -106,7 +109,7 @@ def fetch_github(username: str, token: str | None = None, max_repos: int = 15) -
         )
 
     return saved_count
-def fetch_codeforces(handle: str) -> dict:
+def fetch_codeforces(user_id: int, handle: str) -> dict:
     """Fetches Codeforces rating, rank, and unique solved problem count."""
     with httpx.Client(timeout=15.0) as client:
         info_resp = client.get(
@@ -147,6 +150,7 @@ def fetch_codeforces(handle: str) -> dict:
     }
 
     upsert_item(
+        user_id=user_id,
         source="cp",
         title="Codeforces Profile",
         raw_content=summary,
@@ -156,7 +160,7 @@ def fetch_codeforces(handle: str) -> dict:
     return metadata
 
 
-def fetch_leetcode(username: str) -> dict:
+def fetch_leetcode(user_id: int, username: str) -> dict:
     """Fetches LeetCode solved counts (Easy/Medium/Hard) and contest rating via GraphQL."""
     query = """
     query getUserProfile($username: String!) {
@@ -219,6 +223,7 @@ def fetch_leetcode(username: str) -> dict:
     }
 
     upsert_item(
+        user_id=user_id,
         source="cp",
         title="LeetCode Profile",
         raw_content=summary,
@@ -229,6 +234,7 @@ def fetch_leetcode(username: str) -> dict:
 
 
 def save_manual_cp(
+    user_id: int,
     platform: str,
     handle: str,
     solved: int,
@@ -248,6 +254,7 @@ def save_manual_cp(
         "highlight": highlight,
     }
     upsert_item(
+        user_id=user_id,
         source="cp",
         title=f"{platform} Profile",
         raw_content=summary,
@@ -255,7 +262,7 @@ def save_manual_cp(
         fetch_method="manual",
     )
     return metadata
-def ingest_resume_pdf(pdf_path: str | Path, label: str = "Baseline Resume") -> dict:
+def ingest_resume_pdf(user_id: int, pdf_path: str | Path, label: str = "Baseline Resume") -> dict:
     """Extracts clean text and embedded links from an existing PDF resume."""
     path = Path(pdf_path)
     if not path.exists():
@@ -284,12 +291,14 @@ def ingest_resume_pdf(pdf_path: str | Path, label: str = "Baseline Resume") -> d
 
     metadata = {
         "file_name": path.name,
+        "file_path": str(path.resolve()),
         "page_count": len(reader.pages),
         "char_count": len(full_text),
         "embedded_links": sorted(extracted_links),
     }
 
     upsert_item(
+        user_id=user_id,
         source="resume",
         title=label,
         raw_content=full_text,
@@ -299,16 +308,23 @@ def ingest_resume_pdf(pdf_path: str | Path, label: str = "Baseline Resume") -> d
     return metadata
 
 
-def save_manual_resume(raw_text: str, label: str = "Baseline Resume") -> dict:
+def save_manual_resume(
+    user_id: int,
+    raw_text: str,
+    label: str = "Baseline Resume",
+    file_path: str | Path | None = None,
+) -> dict:
     """Manual fallback when the user pastes raw resume text instead of uploading a PDF."""
     cleaned = raw_text.strip()
     metadata = {
-        "file_name": None,
+        "file_name": Path(file_path).name if file_path else None,
+        "file_path": str(Path(file_path).resolve()) if file_path else None,
         "page_count": 1,
         "char_count": len(cleaned),
         "embedded_links": [],
     }
     upsert_item(
+        user_id=user_id,
         source="resume",
         title=label,
         raw_content=cleaned,

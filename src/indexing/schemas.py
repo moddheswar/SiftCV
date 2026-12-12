@@ -1,6 +1,17 @@
 from pydantic import BaseModel, Field
 
 
+class NormalizedDossier(BaseModel):
+    source_type: str = Field(description="Profile source type, such as github, resume, skills, or certification.")
+    item_title: str = Field(description="Title of the source profile item.")
+    summary: str = Field(description="Concise factual summary of this profile item.")
+    facts: list[str] = Field(description="Grounded role, contribution, education, award, or other relevant facts.")
+    technologies: list[str] = Field(description="Technologies explicitly present in the source.")
+    metrics: list[str] = Field(description="Verified numeric results or scale stated in the source.")
+    dates: list[str] = Field(description="Relevant dates explicitly present in the source.")
+    links: list[str] = Field(description="URLs explicitly present in the source.")
+
+
 class ItemDossierOutput(BaseModel):
     ai_summary: str = Field(
         description=(
@@ -13,6 +24,13 @@ class ItemDossierOutput(BaseModel):
         description=(
             "True ONLY if this looks like a real engineering project or competition whose problem statement, "
             "core technical implementation, or measurable outcome is missing/unclear from the raw data."
+        )
+    )
+    normalized_json: NormalizedDossier = Field(
+        description=(
+            "Structured normalized facts for this source item. Keep keys factual and grounded; "
+            "include name/title, summary, technologies, metrics, role, dates, links, and any "
+            "missing fields without inventing values."
         )
     )
 
